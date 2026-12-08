@@ -1,0 +1,48 @@
+//@version=6
+indicator("Gold Dual Curve Oscillator | Recreated", shorttitle="Gold Dual Curve", overlay=false, format=format.price, precision=3)
+
+// Visual approximation of the double-line oscillator in a user-provided screenshot.
+// The original indicator name and calculation cannot be determined from an image.
+
+src = input.source(close, "Price source", group="Calculation")
+fastLen = input.int(12, "Fast EMA", minval=1, group="Calculation")
+slowLen = input.int(26, "Slow EMA", minval=2, group="Calculation")
+signalLen = input.int(9, "Signal EMA", minval=1, group="Calculation")
+
+bullColor = input.color(color.rgb(67, 204, 166), "Rising color", group="Appearance")
+bearColor = input.color(color.rgb(231, 77, 77), "Falling color", group="Appearance")
+showZones = input.bool(true, "Shade reversal zones", group="Appearance")
+zoneBars = input.int(12, "Zone duration (bars)", minval=1, maxval=100, group="Appearance")
+showZero = input.bool(true, "Show zero line", group="Appearance")
+
+// MACD-style momentum and its smoothing line, displayed as two similarly colored curves.
+fastEma = ta.ema(src, fastLen)
+slowEma = ta.ema(src, slowLen)
+mainLine = fastEma - slowEma
+signalLine = ta.ema(mainLine, signalLen)
+
+rising = mainLine >= nz(mainLine[1], mainLine)
+lineColor = rising ? bullColor : bearColor
+
+upCross = ta.crossover(mainLine, signalLine)
+downCross = ta.crossunder(mainLine, signalLine)
+
+var int lastTurnBar = na
+var bool lastTurnBullish = false
+if upCross
+    lastTurnBar := bar_index
+    lastTurnBullish := true
+else if downCross
+    lastTurnBar := bar_index
+    lastTurnBullish := false
+
+zoneActive = showZones and not na(lastTurnBar) and bar_index - lastTurnBar < zoneBars
+zoneColor = lastTurnBullish ? color.new(bullColor, 91) : color.new(bearColor, 91)
+bgcolor(zoneActive ? zoneColor : na, title="Reversal zone")
+
+plot(mainLine, title="Leading curve", color=lineColor, linewidth=2)
+plot(signalLine, title="Following curve", color=color.new(lineColor, 30), linewidth=2)
+plot(showZero ? 0.0 : na, title="Zero reference", color=color.new(color.gray, 65), linewidth=1)
+
+alertcondition(upCross and barstate.isconfirmed, title="Bullish crossover", message="Gold Dual Curve: confirmed bullish crossover on {{ticker}} {{interval}}")
+alertcondition(downCross and barstate.isconfirmed, title="Bearish crossover", message="Gold Dual Curve: confirmed bearish crossover on {{ticker}} {{interval}}")
